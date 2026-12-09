@@ -1,0 +1,1319 @@
+openapi: 3.0.3
+info:
+  title: Geräteverleih API
+  version: 1.0.0
+  description:
+    REST-API zur Verwaltung von Geräten, Kategorien, Personen, Standorten und Reservierungen.
+    Keine Authentifizierung. BIGINT-IDs werden in JSON-Antworten als Strings ausgegeben.
+servers:
+  - url: http://localhost:8080
+    description: Docker-Umgebung mit Nginx
+  - url: http://localhost:3000
+    description: Lokales Backend
+  - url: http://localhost:5173
+    description: Lokales Frontend mit API-Proxy
+tags:
+  - name: Geräte
+  - name: Kategorien
+  - name: Personen
+  - name: Standorte
+  - name: Reservierungen
+  - name: System
+paths:
+  /api/geraete:
+    get:
+      tags:
+        - Geräte
+      summary: Geräte auflisten
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                type: array
+                items: &id003
+                  $ref: "#/components/schemas/Geraet"
+        "400":
+          description: Ungültiger Filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      parameters:
+        - name: suche
+          in: query
+          required: false
+          description: Teilstring in Name oder Inventarnummer, ohne Beachtung der Groß-/Kleinschreibung
+          schema: &id016
+            type: string
+            minLength: 1
+            pattern: \S
+        - name: kategorie_id
+          in: query
+          required: false
+          description: ""
+          schema: &id001
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - name: standort_id
+          in: query
+          required: false
+          description: ""
+          schema: *id001
+        - name: zustand
+          in: query
+          required: false
+          description: ""
+          schema: &id022
+            type: string
+            enum: &id020
+              - verfuegbar
+              - defekt
+              - ausgemustert
+        - name: startzeit
+          in: query
+          required: false
+          description: Nur zusammen mit endzeit.
+          schema: &id002
+            type: string
+            description: Gültige Datumsangabe (Date.parse); ISO 8601 mit Zeitzone empfohlen.
+            example: "2027-01-15T10:00:00Z"
+        - name: endzeit
+          in: query
+          required: false
+          description: Nur zusammen mit startzeit; muss danach liegen.
+          schema: *id002
+      description:
+        Filter werden mit UND kombiniert. Bei Zeitfilter nur funktionsfähige Geräte ohne überschneidende
+        aktive Reservierung und ohne überfällige Ausgabe.
+    post:
+      tags:
+        - Geräte
+      summary: Geraet anlegen
+      responses:
+        "201":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: &id004
+                $ref: "#/components/schemas/Geraet"
+        "400":
+          description: Ungültige Eingabe oder Fremdschlüssel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: Inventarnummer existiert bereits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GeraetAnlegen"
+  /api/geraete/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Positive ganzzahlige ID.
+        schema: *id001
+    get:
+      tags:
+        - Geräte
+      summary: Geraet abrufen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: *id003
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+    put:
+      tags:
+        - Geräte
+      summary: Geraet bearbeiten
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: *id004
+        "400":
+          description: Ungültige Eingabe oder Fremdschlüssel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: Inventarnummer existiert bereits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GeraetBearbeiten"
+      description:
+        Kategorie-IDs ersetzen die gesamte bisherige Zuordnung; leeres Array entfernt alle
+        Kategorien.
+    delete:
+      tags:
+        - Geräte
+      summary: Geraet löschen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Nachricht"
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: Konflikt mit bestehenden Daten oder Geschäftsregeln
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+  /api/kategorien:
+    get:
+      tags:
+        - Kategorien
+      summary: Kategorien auflisten
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                type: array
+                items: &id005
+                  $ref: "#/components/schemas/Kategorie"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+    post:
+      tags:
+        - Kategorien
+      summary: Kategorie anlegen
+      responses:
+        "201":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: &id006
+                $ref: "#/components/schemas/Kategorie"
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: Kategorie existiert bereits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KategorieEingabe"
+  /api/kategorien/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Positive ganzzahlige ID.
+        schema: *id001
+    get:
+      tags:
+        - Kategorien
+      summary: Kategorie abrufen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: *id005
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+    put:
+      tags:
+        - Kategorien
+      summary: Kategorie bearbeiten
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: *id006
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: Kategorie existiert bereits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KategorieEingabe"
+    delete:
+      tags:
+        - Kategorien
+      summary: Kategorie löschen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Nachricht"
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: Konflikt mit bestehenden Daten oder Geschäftsregeln
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+  /api/personen:
+    get:
+      tags:
+        - Personen
+      summary: Personen auflisten
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                type: array
+                items: &id007
+                  $ref: "#/components/schemas/Person"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+    post:
+      tags:
+        - Personen
+      summary: Person anlegen
+      responses:
+        "201":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: &id008
+                $ref: "#/components/schemas/Person"
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: E-Mail existiert bereits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonEingabe"
+  /api/personen/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Positive ganzzahlige ID.
+        schema: *id001
+    get:
+      tags:
+        - Personen
+      summary: Person abrufen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: *id007
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+    put:
+      tags:
+        - Personen
+      summary: Person bearbeiten
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: *id008
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: E-Mail existiert bereits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonEingabe"
+    delete:
+      tags:
+        - Personen
+      summary: Person löschen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Nachricht"
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: Person wird als Ansprechperson oder in Reservierungen verwendet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+  /api/standorte:
+    get:
+      tags:
+        - Standorte
+      summary: Standorte auflisten
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                type: array
+                items: &id009
+                  $ref: "#/components/schemas/Standort"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+    post:
+      tags:
+        - Standorte
+      summary: Standort anlegen
+      responses:
+        "201":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: &id010
+                $ref: "#/components/schemas/Standort"
+        "400":
+          description: Ungültige Eingabe oder Ansprechperson existiert nicht
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StandortEingabe"
+  /api/standorte/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Positive ganzzahlige ID.
+        schema: *id001
+    get:
+      tags:
+        - Standorte
+      summary: Standort abrufen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: *id009
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+    put:
+      tags:
+        - Standorte
+      summary: Standort bearbeiten
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: *id010
+        "400":
+          description: Ungültige Eingabe oder Ansprechperson existiert nicht
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StandortEingabe"
+    delete:
+      tags:
+        - Standorte
+      summary: Standort löschen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Nachricht"
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: Konflikt mit bestehenden Daten oder Geschäftsregeln
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+  /api/reservierungen:
+    get:
+      tags:
+        - Reservierungen
+      summary: Reservierungen auflisten
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                type: array
+                items: &id011
+                  $ref: "#/components/schemas/ReservierungDetail"
+        "400":
+          description: Ungültiger Filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: Konflikt mit bestehenden Daten oder Geschäftsregeln
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: ausgegeben umfasst auch überfällige Ausgaben; ueberfaellig filtert nur diese.
+          schema:
+            type: string
+            enum:
+              - reserviert
+              - ausgegeben
+              - zurueckgegeben
+              - storniert
+              - ueberfaellig
+        - name: person_id
+          in: query
+          required: false
+          description: ""
+          schema: *id001
+        - name: geraet_id
+          in: query
+          required: false
+          description: ""
+          schema: *id001
+        - name: startzeit
+          in: query
+          required: false
+          description: Nur zusammen mit endzeit.
+          schema: *id002
+        - name: endzeit
+          in: query
+          required: false
+          description: Nur zusammen mit startzeit; muss danach liegen.
+          schema: *id002
+      description:
+        Filter werden mit UND kombiniert. Zeitfilter liefert überschneidende Intervalle [Start,
+        Ende).
+    post:
+      tags:
+        - Reservierungen
+      summary: Reservierung anlegen
+      responses:
+        "201":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: &id012
+                $ref: "#/components/schemas/Reservierung"
+        "400":
+          description: Ungültige Eingabe, Zeitangabe, maximale Ausleihdauer oder Datenbankregel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description:
+            Gerät nicht reservierbar, Überschneidung, Kontingent, überfällige Ausleihe oder
+            unzulässiger Bearbeitungsstatus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Gerät oder Person nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservierungEingabe"
+      description:
+        Keine Überschneidung aktiver Reservierungen desselben Geräts; maximale Ausleihdauer
+        in 24-Stunden-Tagen; höchstens 2 gleichzeitig aktive Reservierungen für Studierende bzw. 5 für
+        Mitarbeitende; keine Reservierung bei überfälliger Ausgabe der Person; nur funktionsfähige Geräte.
+        Startzeit darf nicht in der Vergangenheit liegen.
+  /api/reservierungen/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Positive ganzzahlige ID.
+        schema: *id001
+    get:
+      tags:
+        - Reservierungen
+      summary: Reservierung abrufen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: *id011
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: Konflikt mit bestehenden Daten oder Geschäftsregeln
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+    put:
+      tags:
+        - Reservierungen
+      summary: Reservierung bearbeiten
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema: *id012
+        "400":
+          description: Ungültige Eingabe, Zeitangabe, maximale Ausleihdauer oder Datenbankregel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Reservierung, Gerät oder Person nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description:
+            Gerät nicht reservierbar, Überschneidung, Kontingent, überfällige Ausleihe oder
+            unzulässiger Bearbeitungsstatus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservierungEingabe"
+      description:
+        Keine Überschneidung aktiver Reservierungen desselben Geräts; maximale Ausleihdauer
+        in 24-Stunden-Tagen; höchstens 2 gleichzeitig aktive Reservierungen für Studierende bzw. 5 für
+        Mitarbeitende; keine Reservierung bei überfälliger Ausgabe der Person; nur funktionsfähige Geräte.
+        Nur Status reserviert darf bearbeitet werden; eigene Reservierung wird bei Konfliktprüfung ausgeschlossen.
+    delete:
+      tags:
+        - Reservierungen
+      summary: Reservierung löschen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Nachricht"
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description: Nur stornierte Reservierungen dürfen gelöscht werden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+  /api/reservierungen/{id}/status:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Reservierungs-ID
+        schema: *id001
+    patch:
+      tags:
+        - Reservierungen
+      summary: Reservierungsstatus ändern
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservierung"
+        "400":
+          description: Ungültige ID oder Eingabedaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "404":
+          description: Datensatz nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "409":
+          description:
+            Unzulässiger Statuswechsel, Gerät nicht ausgabefähig, bereits ausgegeben oder außerhalb
+            des Zeitraums
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusEingabe"
+      description:
+        reserviert → ausgegeben oder storniert; ausgegeben → zurueckgegeben. Ausgabe nur innerhalb
+        [Start, Ende), bei funktionsfähigem und nicht bereits ausgegebenem Gerät. Rückgabe setzt tatsächlichen
+        Rückgabezeitpunkt. ueberfaellig wird automatisch berechnet und ist kein schreibbarer Status.
+  /api/health:
+    get:
+      tags:
+        - System
+      summary: Backend prüfen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Nachricht"
+  /api/db-test:
+    get:
+      tags:
+        - System
+      summary: Datenbankverbindung prüfen
+      responses:
+        "200":
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  zeit: &id014
+                    type: string
+                    format: date-time
+                required:
+                  - message
+                  - zeit
+        "500":
+          description: Interner Server- oder Datenbankfehler
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+components:
+  schemas:
+    Nachricht:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+    Fehler:
+      type: object
+      properties:
+        message:
+          type: string
+        geraet_id:
+          oneOf:
+            - &id013
+              type: string
+              pattern: ^[1-9][0-9]*$
+            - *id001
+        max_ausleihdauer_tage: &id021
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        ueberfaellige_reservierung_id: *id013
+        kollidierende_reservierung:
+          type: object
+          properties:
+            id: *id013
+            startzeit: *id014
+            endzeit: *id014
+          required:
+            - id
+            - startzeit
+            - endzeit
+        gruppe: &id018
+          type: string
+          enum:
+            - studierende
+            - mitarbeitende
+        kontingent:
+          type: integer
+        aktueller_status: &id015
+          type: string
+          enum:
+            - reserviert
+            - ausgegeben
+            - zurueckgegeben
+            - storniert
+        ist_ueberfaellig:
+          type: boolean
+        erlaubte_folgestatus:
+          type: array
+          items: *id015
+        blockierende_reservierung_id: *id013
+      required:
+        - message
+    KategorieEingabe:
+      type: object
+      properties:
+        name: *id016
+        farbe: &id017
+          type: string
+          pattern: ^#[0-9A-Fa-f]{6}$
+          example: "#2563EB"
+      required:
+        - name
+        - farbe
+    Kategorie:
+      type: object
+      properties:
+        id: *id013
+        name: *id016
+        farbe: *id017
+      required:
+        - id
+        - name
+        - farbe
+    PersonEingabe:
+      type: object
+      properties:
+        name: *id016
+        email: &id019
+          type: string
+          minLength: 1
+          pattern: \S
+          description: Nichtleerer String; Backend prüft kein E-Mail-Format.
+        gruppe: *id018
+      required:
+        - name
+        - email
+        - gruppe
+    Person:
+      type: object
+      properties:
+        id: *id013
+        name: *id016
+        email: *id019
+        gruppe: *id018
+      required:
+        - id
+        - name
+        - email
+        - gruppe
+    StandortEingabe:
+      type: object
+      properties:
+        name: *id016
+        gebaeude: *id016
+        ansprechperson_id: *id001
+      required:
+        - name
+        - gebaeude
+        - ansprechperson_id
+    Standort:
+      type: object
+      properties:
+        id: *id013
+        name: *id016
+        gebaeude: *id016
+        ansprechperson_id: *id013
+        ansprechperson:
+          type: string
+      required:
+        - id
+        - name
+        - gebaeude
+        - ansprechperson_id
+        - ansprechperson
+    GeraetAnlegen:
+      type: object
+      properties:
+        name: *id016
+        beschreibung:
+          type: string
+          default: ""
+        inventarnummer: *id016
+        zustand:
+          type: string
+          enum: *id020
+          default: verfuegbar
+        max_ausleihdauer_tage: *id021
+        standort_id: *id001
+        kategorie_ids:
+          type: array
+          items: *id001
+          uniqueItems: true
+          default: []
+      required:
+        - name
+        - inventarnummer
+        - max_ausleihdauer_tage
+        - standort_id
+    GeraetBearbeiten:
+      type: object
+      properties:
+        name: *id016
+        beschreibung: &id023
+          type: string
+        inventarnummer: *id016
+        zustand: *id022
+        max_ausleihdauer_tage: *id021
+        standort_id: *id001
+        kategorie_ids:
+          type: array
+          items: *id001
+          uniqueItems: true
+      required:
+        - name
+        - beschreibung
+        - inventarnummer
+        - zustand
+        - max_ausleihdauer_tage
+        - standort_id
+        - kategorie_ids
+    Geraet:
+      type: object
+      properties:
+        id: *id013
+        name: *id016
+        beschreibung: *id023
+        inventarnummer: *id016
+        zustand: *id022
+        max_ausleihdauer_tage: *id021
+        standort_id: *id013
+        kategorien:
+          type: array
+          items:
+            $ref: "#/components/schemas/Kategorie"
+      required:
+        - id
+        - name
+        - beschreibung
+        - inventarnummer
+        - zustand
+        - max_ausleihdauer_tage
+        - standort_id
+        - kategorien
+    ReservierungEingabe:
+      type: object
+      properties:
+        geraet_id: *id001
+        person_id: *id001
+        startzeit: *id002
+        endzeit: *id002
+        notiz:
+          type: string
+          default: ""
+      required:
+        - geraet_id
+        - person_id
+        - startzeit
+        - endzeit
+    Reservierung:
+      type: object
+      properties:
+        id: *id013
+        geraet_id: *id013
+        person_id: *id013
+        startzeit: *id014
+        endzeit: *id014
+        status: *id015
+        notiz:
+          type: string
+        tatsaechlich_zurueckgegeben_am:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - geraet_id
+        - person_id
+        - startzeit
+        - endzeit
+        - status
+        - notiz
+        - tatsaechlich_zurueckgegeben_am
+    ReservierungDetail:
+      allOf:
+        - $ref: "#/components/schemas/Reservierung"
+        - type: object
+          properties:
+            ist_ueberfaellig:
+              type: boolean
+            ist_betroffen:
+              type: boolean
+            geraet_name:
+              type: string
+            geraet_zustand: *id022
+          required:
+            - ist_ueberfaellig
+            - ist_betroffen
+            - geraet_name
+            - geraet_zustand
+    StatusEingabe:
+      type: object
+      properties:
+        status: *id015
+      required:
+        - status
